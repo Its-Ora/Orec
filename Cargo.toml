@@ -1,0 +1,48 @@
+[package]
+name = "orec"
+version = "0.1.0"
+edition = "2021"
+description = "Clipper de jeu léger, sans pub : replay buffer GPU + auto-clip"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/Its-Ora/Orec"
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+chrono = "0.4"
+regex = "1"
+base64 = "0.22"
+crossbeam-channel = "0.5"
+log = { version = "0.4", features = ["std"] }
+ureq = { version = "2", default-features = false, features = ["json", "native-tls", "gzip"] }
+native-tls = "0.2"
+tray-icon = "0.19"
+
+[dependencies.windows]
+version = "0.58"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Pipes",
+    "Win32_System_IO",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+    "Win32_System_Performance",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_Media_Audio",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_Multimedia",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
