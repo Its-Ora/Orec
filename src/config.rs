@@ -27,8 +27,9 @@ pub struct Config {
     pub bitrate_mbps: u32,
     /// Enregistrer le micro sur une piste séparée.
     pub record_mic: bool,
-    /// Touche de clip (code virtuel Windows). 0x77 = F8.
-    pub hotkey_vk: u32,
+    /// Touches de clip (codes virtuels Windows). 0x2D = Insert, 0x2E = Suppr.
+    /// Elles gardent leur effet normal dans les autres applis.
+    pub hotkeys: Vec<u32>,
     /// Petit son quand un clip est sauvegardé.
     pub sound_on_clip: bool,
     /// Auto-clip Valorant via l'API locale Riot.
@@ -64,7 +65,7 @@ impl Default for Config {
             encoder: "h264_amf".into(),
             bitrate_mbps: 20,
             record_mic: true,
-            hotkey_vk: 0x77,
+            hotkeys: vec![0x2D, 0x2E],
             sound_on_clip: true,
             valorant_autoclip: true,
             autoclip_before: 8,

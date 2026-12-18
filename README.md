@@ -3,7 +3,7 @@
 Clipper de jeu **léger, open source et sans pub**, écrit en Rust : une alternative à Medal.
 
 - **Replay buffer GPU** : capture d'écran et encodage sur la carte graphique (AMD AMF par défaut, NVENC/QSV possibles). L'image ne passe jamais par le CPU.
-- **Clip instantané** avec **F8** : les 30 dernières secondes, assemblées sans réencodage (quasi instantané).
+- **Clip instantané** avec **Insert** ou **Suppr** : les 30 dernières secondes, assemblées sans réencodage (quasi instantané).
 - **Deux pistes audio** : le son du PC (jeu, Discord…) et ton micro, séparés pour le montage.
 - **Auto-clip Valorant** via l'API locale du client Riot (comme VRY et les trackers) : à la fin du match, un clip par action **et** le round entier où elle a eu lieu. Sont gardés : les 3K et plus, les 2K rapides (< 3 s), et les clutchs gagnés (1 kill seul seulement en clutch). Rien n'est lu dans la mémoire du jeu.
 - Une icône dans la barre des tâches, pas de fenêtre, pas d'Electron, pas de compte, rien n'est envoyé nulle part.
@@ -20,7 +20,7 @@ Pour le lancer au démarrage de Windows : `Win + R` → `shell:startup` → mets
 
 | Action | Comment |
 |---|---|
-| Sauvegarder les 30 dernières secondes | **F8** (petit son quand c'est fait) |
+| Sauvegarder les 30 dernières secondes | **Insert** ou **Suppr** (petit son quand c'est fait). Les touches gardent leur effet normal ailleurs. |
 | Ouvrir les clips | Icône → *Ouvrir les clips* (par défaut `Vidéos\Orec`) |
 | Réglages | Icône → *Modifier la config*, puis relance Orec |
 | En cas de souci | Icône → *Ouvrir les logs* (`orec.log`, `ffmpeg.log`) |
@@ -29,7 +29,7 @@ Pour le lancer au démarrage de Windows : `Win + R` → `shell:startup` → mets
 
 | Clé | Défaut | Rôle |
 |---|---|---|
-| `clip_seconds` | 30 | Durée sauvegardée par F8 |
+| `clip_seconds` | 30 | Durée sauvegardée par la touche de clip |
 | `buffer_seconds` | 120 | Durée gardée en continu hors match |
 | `match_buffer_minutes` | 60 | Durée max gardée pendant un match Valorant |
 | `fps` | 60 | Images par seconde |
@@ -37,7 +37,7 @@ Pour le lancer au démarrage de Windows : `Win + R` → `shell:startup` → mets
 | `encoder` | `h264_amf` | `h264_amf`/`hevc_amf` (AMD), `h264_nvenc`/`hevc_nvenc` (NVIDIA), `h264_qsv` (Intel), `libx264` (CPU) |
 | `bitrate_mbps` | 20 | Débit vidéo |
 | `record_mic` | true | Piste micro séparée |
-| `hotkey_vk` | 0x77 | Touche de clip (code Windows, `0x77` = F8) |
+| `hotkeys` | [0x2D, 0x2E] | Touches de clip (codes Windows : `0x2D` Insert, `0x2E` Suppr, `0x77` F8…) |
 | `valorant_autoclip` | true | Auto-clip Valorant |
 | `autoclip_before` / `autoclip_after` | 8 / 3 | Secondes gardées avant/après une action |
 | `autoclip_merge_gap` | 10 | Kills à moins de 10 s d'écart (même round) = même clip |
@@ -52,7 +52,7 @@ Pour le lancer au démarrage de Windows : `Win + R` → `shell:startup` → mets
 ddagrab (GPU) ─► encodeur matériel ─┐
 WASAPI loopback ─► pipe ─► AAC ──────┼─► segments .ts de 2 s (buffer tournant)
 WASAPI micro ────► pipe ─► AAC ──────┘
-F8 / fin de match Valorant ─► concat des segments en -c copy ─► clip .mp4
+Insert/Suppr / fin de match Valorant ─► concat des segments en -c copy ─► clip .mp4
 ```
 
 ## Feuille de route

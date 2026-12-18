@@ -50,7 +50,7 @@ pub fn run(cfg: &Config, on_quit: impl FnOnce()) {
     ]);
     let _tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
-        .with_tooltip("Orec : F8 pour clipper")
+        .with_tooltip("Orec : Insert ou Suppr pour clipper")
         .with_icon(icon())
         .build()
         .expect("tray");

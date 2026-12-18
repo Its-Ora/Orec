@@ -36,9 +36,9 @@ fn main() {
     let hold = Arc::new(AtomicBool::new(false));
     let rec = recorder::Recorder::start(cfg.clone(), hold.clone());
 
-    // Touche de clip -> sauvegarde des N dernières secondes.
+    // Touches de clip -> sauvegarde des N dernières secondes.
     let (tx, rx) = crossbeam_channel::unbounded::<()>();
-    hotkey::spawn(cfg.hotkey_vk, tx);
+    hotkey::spawn(cfg.hotkeys.clone(), tx);
     {
         let cfg = cfg.clone();
         std::thread::spawn(move || {
