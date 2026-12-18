@@ -7,6 +7,7 @@ mod config;
 mod hotkey;
 mod logger;
 mod recorder;
+mod toast;
 mod tray;
 mod valorant;
 
@@ -54,13 +55,21 @@ fn main() {
                 match clip::save(&cfg, &req) {
                     Ok(p) => {
                         log::info!("clip : {}", p.display());
+                        if cfg.popups {
+                            toast::show("Clip enregistré");
+                        }
                         if cfg.sound_on_clip {
                             unsafe {
                                 let _ = MessageBeep(MB_OK);
                             }
                         }
                     }
-                    Err(e) => log::error!("clip raté : {e:#}"),
+                    Err(e) => {
+                        log::error!("clip raté : {e:#}");
+                        if cfg.popups {
+                            toast::show("Clip impossible (voir les logs)");
+                        }
+                    }
                 }
             }
         });

@@ -138,16 +138,22 @@ fn clip_match(cfg: &Config, agent: &ureq::Agent, local: &ureq::Agent, match_id: 
     log::warn!("valorant : détail du match {match_id} introuvable, pas d'auto-clip");
 }
 
-fn save(cfg: &Config, from_ms: i64, to_ms: i64, name: String) {
+fn save(cfg: &Config, from_ms: i64, to_ms: i64, name: String) -> bool {
     let (Some(a), Some(b)) = (
         Local.timestamp_millis_opt(from_ms).single(),
         Local.timestamp_millis_opt(to_ms).single(),
     ) else {
-        return;
+        return false;
     };
     match clip::save(cfg, &ClipRequest { start: a, end: b, name }) {
-        Ok(p) => log::info!("auto-clip : {}", p.display()),
-        Err(e) => log::warn!("auto-clip raté : {e:#}"),
+        Ok(p) => {
+            log::info!("auto-clip : {}", p.display());
+            true
+        }
+        Err(e) => {
+            log::warn!("auto-clip raté : {e:#}");
+            false
+        }
     }
 }
 
@@ -251,6 +257,7 @@ fn process(cfg: &Config, d: &Value, puuid: &str) {
     let gap = cfg.autoclip_merge_gap as i64 * 1000;
 
     let mut rounds_done: BTreeMap<i64, ()> = BTreeMap::new();
+    let mut saved: Vec<String> = Vec::new();
     for g in group_kills(mine, gap) {
         let (first, last) = (g[0].0, g[g.len() - 1].0);
         let round = g[0].1;
@@ -273,19 +280,34 @@ fn process(cfg: &Config, d: &Value, puuid: &str) {
         if let Some(n) = won_clutch {
             label = format!("clutch1v{n}_{label}");
         }
+        let pretty = match won_clutch {
+            Some(n) => format!("clutch 1v{n}"),
+            None => label.clone(),
+        };
         // 1) l'action : quelques secondes avant le premier kill, après le dernier.
-        save(
+        if save(
             cfg,
             first - cfg.autoclip_before as i64 * 1000,
             last + cfg.autoclip_after as i64 * 1000,
             format!("Valorant_{label}"),
-        );
+        ) {
+            saved.push(pretty);
+        }
         // 2) le round entier (une seule fois par round).
         if cfg.autoclip_full_round && rounds_done.insert(round, ()).is_none() {
             if let Some((s, e)) = bounds.get(&round) {
                 save(cfg, *s, *e, format!("Valorant_round{}", round + 1));
             }
         }
+    }
+    // Un seul popup, en fin de match (jamais pendant un round).
+    if cfg.popups && !saved.is_empty() {
+        let n = saved.len();
+        crate::toast::show(format!(
+            "{n} clip{} : {}",
+            if n > 1 { "s" } else { "" },
+            saved.join(", ")
+        ));
     }
 }
 

@@ -77,15 +77,16 @@ fn spawn_ffmpeg(cfg: &Config, game_pipe: &str, mic_pipe: Option<&str>) -> anyhow
     let log = File::create(crate::config::app_dir().join("ffmpeg.log"))?;
     let mut cmd = Command::new(ffmpeg_path());
     cmd.args(["-hide_banner", "-loglevel", "warning", "-y"]);
-    // Vidéo : capture GPU, horodatée à l'heure réelle pour rester calée sur l'audio.
-    cmd.args(["-f", "lavfi", "-use_wallclock_as_timestamps", "1", "-thread_queue_size", "512", "-i"]);
+    // Vidéo : capture GPU (Desktop Duplication), images en mémoire vidéo.
+    // Pas de -use_wallclock_as_timestamps : il décale l'audio de plusieurs heures.
+    cmd.args(["-f", "lavfi", "-i"]);
     cmd.arg(format!(
         "ddagrab=output_idx={}:framerate={}:draw_mouse=0",
         cfg.monitor, cfg.fps
     ));
     let pcm = |cmd: &mut Command, pipe: &str| {
         cmd.args(["-f", "f32le", "-ar", "48000", "-ac", "2"]);
-        cmd.args(["-use_wallclock_as_timestamps", "1", "-thread_queue_size", "1024", "-i", pipe]);
+        cmd.args(["-i", pipe]);
     };
     pcm(&mut cmd, game_pipe);
     if let Some(m) = mic_pipe {
@@ -96,7 +97,7 @@ fn spawn_ffmpeg(cfg: &Config, game_pipe: &str, mic_pipe: Option<&str>) -> anyhow
         cmd.args(["-map", "2:a"]);
     }
     cmd.args(encoder_args(cfg));
-    cmd.args(["-af", "aresample=async=1000", "-c:a", "aac", "-b:a", "160k"]);
+    cmd.args(["-c:a", "aac", "-b:a", "160k"]);
     cmd.args(["-metadata:s:a:0", "title=Jeu"]);
     if mic_pipe.is_some() {
         cmd.args(["-metadata:s:a:1", "title=Micro"]);

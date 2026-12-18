@@ -1,6 +1,6 @@
 [package]
 name = "orec"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Clipper de jeu léger, sans pub : replay buffer GPU + auto-clip"
 license = "GPL-3.0-or-later"
@@ -38,6 +38,8 @@ features = [
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
 ]
 
 [profile.release]

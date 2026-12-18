@@ -32,6 +32,8 @@ pub struct Config {
     pub hotkeys: Vec<u32>,
     /// Petit son quand un clip est sauvegardé.
     pub sound_on_clip: bool,
+    /// Popup « Clip enregistré » en haut à droite (ne prend jamais le focus).
+    pub popups: bool,
     /// Auto-clip Valorant via l'API locale Riot.
     pub valorant_autoclip: bool,
     /// Secondes gardées avant le premier kill d'une action.
@@ -67,6 +69,7 @@ impl Default for Config {
             record_mic: true,
             hotkeys: vec![0x2D, 0x2E],
             sound_on_clip: true,
+            popups: true,
             valorant_autoclip: true,
             autoclip_before: 8,
             autoclip_after: 3,

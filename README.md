@@ -6,11 +6,13 @@ Clipper de jeu **léger, open source et sans pub**, écrit en Rust : une alterna
 - **Clip instantané** avec **Insert** ou **Suppr** : les 30 dernières secondes, assemblées sans réencodage (quasi instantané).
 - **Deux pistes audio** : le son du PC (jeu, Discord…) et ton micro, séparés pour le montage.
 - **Auto-clip Valorant** via l'API locale du client Riot (comme VRY et les trackers) : à la fin du match, un clip par action **et** le round entier où elle a eu lieu. Sont gardés : les 3K et plus, les 2K rapides (< 3 s), et les clutchs gagnés (1 kill seul seulement en clutch). Rien n'est lu dans la mémoire du jeu.
+- **Popup discret** en haut à droite (« Clip enregistré ») qui ne prend jamais le focus ; pour Valorant, un seul récap en fin de match.
+- **Popup discret** en haut à droite (« Clip enregistré ») qui ne prend jamais le focus du jeu. Pour Valorant, un seul récap en fin de match.
 - Une icône dans la barre des tâches, pas de fenêtre, pas d'Electron, pas de compte, rien n'est envoyé nulle part.
 
 ## Installation
 
-1. Télécharge `Orec-windows-x64.zip` depuis la release [**latest**](https://github.com/Its-Ora/Orec/releases/tag/latest).
+1. Télécharge la dernière version : [**Orec-windows-x64.zip**](https://github.com/Its-Ora/Orec/releases/latest/download/Orec-windows-x64.zip) (toutes les versions : [Releases](https://github.com/Its-Ora/Orec/releases)).
 2. Dézippe le dossier où tu veux (garde `ffmpeg.exe` à côté de `orec.exe`).
 3. Lance `orec.exe` : l'icône violette apparaît dans la barre des tâches.
 
@@ -38,6 +40,8 @@ Pour le lancer au démarrage de Windows : `Win + R` → `shell:startup` → mets
 | `bitrate_mbps` | 20 | Débit vidéo |
 | `record_mic` | true | Piste micro séparée |
 | `hotkeys` | [0x2D, 0x2E] | Touches de clip (codes Windows : `0x2D` Insert, `0x2E` Suppr, `0x77` F8…) |
+| `popups` | true | Popup « Clip enregistré » en haut à droite |
+| `sound_on_clip` | true | Petit son quand un clip est enregistré |
 | `valorant_autoclip` | true | Auto-clip Valorant |
 | `autoclip_before` / `autoclip_after` | 8 / 3 | Secondes gardées avant/après une action |
 | `autoclip_merge_gap` | 10 | Kills à moins de 10 s d'écart (même round) = même clip |
