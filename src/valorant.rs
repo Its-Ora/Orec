@@ -4,6 +4,7 @@
 //! (chaque kill est horodaté) et on découpe un clip par action (les kills rapprochés
 //! sont regroupés : 2K, 3K...). Rien n'est lu dans la mémoire du jeu.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -108,14 +109,15 @@ fn current_match(agent: &ureq::Agent, s: &Session) -> Option<String> {
     riot_get(agent, s, &url).ok()?["MatchID"].as_str().map(String::from)
 }
 
-/// Regroupe les kills (en ms epoch) en actions : écart < `gap` ms => même clip.
-fn group_kills(mut times: Vec<i64>, gap: i64) -> Vec<Vec<i64>> {
-    times.sort();
-    let mut groups: Vec<Vec<i64>> = Vec::new();
-    for t in times {
+/// Regroupe les kills (ms epoch, round) en actions : même round et écart < `gap` ms
+/// => même clip.
+fn group_kills(mut kills: Vec<(i64, i64)>, gap: i64) -> Vec<Vec<(i64, i64)>> {
+    kills.sort();
+    let mut groups: Vec<Vec<(i64, i64)>> = Vec::new();
+    for k in kills {
         match groups.last_mut() {
-            Some(g) if t - *g.last().unwrap() <= gap => g.push(t),
-            _ => groups.push(vec![t]),
+            Some(g) if g.last().map(|l| l.1 == k.1 && k.0 - l.0 <= gap).unwrap_or(false) => g.push(k),
+            _ => groups.push(vec![k]),
         }
     }
     groups
@@ -136,38 +138,92 @@ fn clip_match(cfg: &Config, agent: &ureq::Agent, local: &ureq::Agent, match_id: 
     log::warn!("valorant : détail du match {match_id} introuvable, pas d'auto-clip");
 }
 
+fn save(cfg: &Config, from_ms: i64, to_ms: i64, name: String) {
+    let (Some(a), Some(b)) = (
+        Local.timestamp_millis_opt(from_ms).single(),
+        Local.timestamp_millis_opt(to_ms).single(),
+    ) else {
+        return;
+    };
+    match clip::save(cfg, &ClipRequest { start: a, end: b, name }) {
+        Ok(p) => log::info!("auto-clip : {}", p.display()),
+        Err(e) => log::warn!("auto-clip raté : {e:#}"),
+    }
+}
+
+/// Début et fin (ms epoch) de chaque round, déduits des kills (temps de jeu - temps
+/// dans le round) et des événements plant/defuse.
+fn round_bounds(d: &Value, start: i64) -> BTreeMap<i64, (i64, i64)> {
+    let mut b: BTreeMap<i64, (i64, i64)> = BTreeMap::new();
+    for k in d["kills"].as_array().into_iter().flatten() {
+        let (Some(r), Some(g), Some(rt)) = (k["round"].as_i64(), k["gameTime"].as_i64(), k["roundTime"].as_i64()) else {
+            continue;
+        };
+        let e = b.entry(r).or_insert((i64::MAX, i64::MIN));
+        e.0 = e.0.min(start + g - rt);
+        e.1 = e.1.max(start + g);
+    }
+    for rr in d["roundResults"].as_array().into_iter().flatten() {
+        let Some(r) = rr["roundNum"].as_i64() else { continue };
+        let Some(e) = b.get_mut(&r) else { continue };
+        if let Some(t) = rr["defuseRoundTime"].as_i64().filter(|t| *t > 0) {
+            e.1 = e.1.max(e.0 + t);
+        }
+        if rr["roundResultCode"].as_str() == Some("Detonate") {
+            if let Some(t) = rr["plantRoundTime"].as_i64().filter(|t| *t > 0) {
+                e.1 = e.1.max(e.0 + t + 45_000);
+            }
+        }
+    }
+    // Petite marge après le dernier événement, sans déborder sur le round suivant.
+    let starts: Vec<(i64, i64)> = b.iter().map(|(r, (s, _))| (*r, *s)).collect();
+    for (r, (_, end)) in b.iter_mut() {
+        *end += 4_000;
+        if let Some((_, next)) = starts.iter().find(|(nr, _)| nr == &(r + 1)) {
+            *end = (*end).min(next - 500);
+        }
+    }
+    b
+}
+
 fn process(cfg: &Config, d: &Value, puuid: &str) {
     let Some(start) = d["matchInfo"]["gameStartMillis"].as_i64() else {
         log::warn!("valorant : gameStartMillis absent");
         return;
     };
-    let kills: Vec<i64> = d["kills"]
+    // (moment du kill, round) pour mes kills.
+    let mine: Vec<(i64, i64)> = d["kills"]
         .as_array()
-        .map(|a| {
-            a.iter()
-                .filter(|k| k["killer"].as_str() == Some(puuid))
-                .filter_map(|k| k["gameTime"].as_i64())
-                .map(|t| start + t)
-                .collect()
-        })
-        .unwrap_or_default();
-    log::info!("valorant : {} kills dans le match", kills.len());
-    for g in group_kills(kills, cfg.autoclip_merge_gap as i64 * 1000) {
-        let (Some(first), Some(last)) = (g.first(), g.last()) else { continue };
-        let (Some(a), Some(b)) = (
-            Local.timestamp_millis_opt(first - cfg.autoclip_before as i64 * 1000).single(),
-            Local.timestamp_millis_opt(last + cfg.autoclip_after as i64 * 1000).single(),
-        ) else {
-            continue;
+        .into_iter()
+        .flatten()
+        .filter(|k| k["killer"].as_str() == Some(puuid))
+        .filter_map(|k| Some((start + k["gameTime"].as_i64()?, k["round"].as_i64().unwrap_or(-1))))
+        .collect();
+    log::info!("valorant : {} kills dans le match", mine.len());
+    let bounds = round_bounds(d, start);
+    let gap = cfg.autoclip_merge_gap as i64 * 1000;
+
+    let mut rounds_done: BTreeMap<i64, ()> = BTreeMap::new();
+    for g in group_kills(mine, gap) {
+        let (first, last) = (g[0].0, g[g.len() - 1].0);
+        let round = g[0].1;
+        let label = match g.len() {
+            1 => "kill".to_string(),
+            5 => "ACE".to_string(),
+            n => format!("{n}K"),
         };
-        let name = match g.len() {
-            1 => "Valorant_kill".to_string(),
-            5 => "Valorant_ACE".to_string(),
-            n => format!("Valorant_{n}K"),
-        };
-        match clip::save(cfg, &ClipRequest { start: a, end: b, name }) {
-            Ok(p) => log::info!("auto-clip : {}", p.display()),
-            Err(e) => log::warn!("auto-clip raté : {e:#}"),
+        // 1) l'action : quelques secondes avant le premier kill, après le dernier.
+        save(
+            cfg,
+            first - cfg.autoclip_before as i64 * 1000,
+            last + cfg.autoclip_after as i64 * 1000,
+            format!("Valorant_{label}"),
+        );
+        // 2) le round entier (une seule fois par round).
+        if cfg.autoclip_full_round && rounds_done.insert(round, ()).is_none() {
+            if let Some((s, e)) = bounds.get(&round) {
+                save(cfg, *s, *e, format!("Valorant_round{}", round + 1));
+            }
         }
     }
 }
@@ -212,7 +268,7 @@ mod tests {
     use super::*;
     #[test]
     fn groups() {
-        let g = group_kills(vec![30_000, 1_000, 5_000, 40_500], 10_000);
-        assert_eq!(g, vec![vec![1_000, 5_000], vec![30_000, 40_500]]);
+        let g = group_kills(vec![(30_000, 1), (1_000, 0), (5_000, 0), (12_000, 1)], 10_000);
+        assert_eq!(g, vec![vec![(1_000, 0), (5_000, 0)], vec![(12_000, 1)], vec![(30_000, 1)]]);
     }
 }

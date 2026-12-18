@@ -5,7 +5,7 @@ Clipper de jeu **léger, open source et sans pub**, écrit en Rust : une alterna
 - **Replay buffer GPU** : capture d'écran et encodage sur la carte graphique (AMD AMF par défaut, NVENC/QSV possibles). L'image ne passe jamais par le CPU.
 - **Clip instantané** avec **F8** : les 30 dernières secondes, assemblées sans réencodage (quasi instantané).
 - **Deux pistes audio** : le son du PC (jeu, Discord…) et ton micro, séparés pour le montage.
-- **Auto-clip Valorant** via l'API locale du client Riot (comme VRY et les trackers) : à la fin du match, un clip par action (kill, 2K, 3K, ACE…). Rien n'est lu dans la mémoire du jeu.
+- **Auto-clip Valorant** via l'API locale du client Riot (comme VRY et les trackers) : à la fin du match, un clip par action (kill, 2K, 3K, ACE…) **et** le round entier où elle a eu lieu. Rien n'est lu dans la mémoire du jeu.
 - Une icône dans la barre des tâches, pas de fenêtre, pas d'Electron, pas de compte, rien n'est envoyé nulle part.
 
 ## Installation
@@ -40,7 +40,8 @@ Pour le lancer au démarrage de Windows : `Win + R` → `shell:startup` → mets
 | `hotkey_vk` | 0x77 | Touche de clip (code Windows, `0x77` = F8) |
 | `valorant_autoclip` | true | Auto-clip Valorant |
 | `autoclip_before` / `autoclip_after` | 8 / 3 | Secondes gardées avant/après une action |
-| `autoclip_merge_gap` | 10 | Kills à moins de 10 s d'écart = même clip |
+| `autoclip_merge_gap` | 10 | Kills à moins de 10 s d'écart (même round) = même clip |
+| `autoclip_full_round` | true | Sauvegarder aussi le round entier de chaque action |
 
 **Espace disque** : pendant un match Valorant, tout le match est gardé dans le buffer (`%LOCALAPPDATA%\Orec\buffer`) le temps de découper les kills, soit environ 9 Go par heure à 20 Mbit/s. Il est vidé automatiquement après. Mets-le sur un SSD.
 

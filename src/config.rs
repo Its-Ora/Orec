@@ -39,6 +39,8 @@ pub struct Config {
     pub autoclip_after: u32,
     /// Deux kills séparés de moins de ça sont fusionnés dans le même clip.
     pub autoclip_merge_gap: u32,
+    /// En plus du clip de l'action, sauvegarder le round entier où elle a eu lieu.
+    pub autoclip_full_round: bool,
 }
 
 impl Default for Config {
@@ -66,6 +68,7 @@ impl Default for Config {
             autoclip_before: 8,
             autoclip_after: 3,
             autoclip_merge_gap: 10,
+            autoclip_full_round: true,
         }
     }
 }
