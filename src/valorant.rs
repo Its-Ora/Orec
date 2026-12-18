@@ -186,6 +186,52 @@ fn round_bounds(d: &Value, start: i64) -> BTreeMap<i64, (i64, i64)> {
     b
 }
 
+/// Rounds où le joueur s'est retrouvé dernier en vie de son équipe ET a gagné le round :
+/// round -> (moment où le clutch commence, nombre d'ennemis encore en vie).
+fn clutches(d: &Value, start: i64, puuid: &str) -> BTreeMap<i64, (i64, usize)> {
+    let mut team_of: BTreeMap<String, String> = BTreeMap::new();
+    for p in d["players"].as_array().into_iter().flatten() {
+        if let (Some(id), Some(t)) = (p["subject"].as_str(), p["teamId"].as_str()) {
+            team_of.insert(id.to_string(), t.to_string());
+        }
+    }
+    let Some(my_team) = team_of.get(puuid).cloned() else { return BTreeMap::new() };
+    let mut winners: BTreeMap<i64, String> = BTreeMap::new();
+    for rr in d["roundResults"].as_array().into_iter().flatten() {
+        if let (Some(r), Some(w)) = (rr["roundNum"].as_i64(), rr["winningTeam"].as_str()) {
+            winners.insert(r, w.to_string());
+        }
+    }
+    // Kills par round, dans l'ordre.
+    let mut by_round: BTreeMap<i64, Vec<(i64, String)>> = BTreeMap::new();
+    for k in d["kills"].as_array().into_iter().flatten() {
+        if let (Some(r), Some(t), Some(v)) = (k["round"].as_i64(), k["gameTime"].as_i64(), k["victim"].as_str()) {
+            by_round.entry(r).or_default().push((start + t, v.to_string()));
+        }
+    }
+    let mut out = BTreeMap::new();
+    for (r, mut kills) in by_round {
+        if winners.get(&r) != Some(&my_team) {
+            continue; // clutch raté = pas un clutch
+        }
+        kills.sort();
+        let mut dead: std::collections::BTreeSet<String> = Default::default();
+        for (t, victim) in kills {
+            dead.insert(victim);
+            let mates_alive = team_of.iter().filter(|(id, tm)| **tm == my_team && !dead.contains(*id)).count();
+            let me_alive = !dead.contains(puuid);
+            if me_alive && mates_alive == 1 {
+                let enemies = team_of.iter().filter(|(id, tm)| **tm != my_team && !dead.contains(*id)).count();
+                if enemies > 0 {
+                    out.insert(r, (t, enemies));
+                }
+                break;
+            }
+        }
+    }
+    out
+}
+
 fn process(cfg: &Config, d: &Value, puuid: &str) {
     let Some(start) = d["matchInfo"]["gameStartMillis"].as_i64() else {
         log::warn!("valorant : gameStartMillis absent");
@@ -201,17 +247,32 @@ fn process(cfg: &Config, d: &Value, puuid: &str) {
         .collect();
     log::info!("valorant : {} kills dans le match", mine.len());
     let bounds = round_bounds(d, start);
+    let clutch = clutches(d, start, puuid);
     let gap = cfg.autoclip_merge_gap as i64 * 1000;
 
     let mut rounds_done: BTreeMap<i64, ()> = BTreeMap::new();
     for g in group_kills(mine, gap) {
         let (first, last) = (g[0].0, g[g.len() - 1].0);
         let round = g[0].1;
-        let label = match g.len() {
+        // Clutch gagné : au moins un des kills arrive après être resté seul.
+        let won_clutch = clutch.get(&round).filter(|(t, _)| last >= *t).map(|(_, n)| *n);
+        let fast = last - first <= cfg.autoclip_fast_double_ms as i64;
+        let keep = match g.len() {
+            1 => won_clutch.is_some(),
+            2 => fast || won_clutch.is_some(),
+            _ => true,
+        };
+        if !keep {
+            continue;
+        }
+        let mut label = match g.len() {
             1 => "kill".to_string(),
             5 => "ACE".to_string(),
             n => format!("{n}K"),
         };
+        if let Some(n) = won_clutch {
+            label = format!("clutch1v{n}_{label}");
+        }
         // 1) l'action : quelques secondes avant le premier kill, après le dernier.
         save(
             cfg,

@@ -41,6 +41,8 @@ pub struct Config {
     pub autoclip_merge_gap: u32,
     /// En plus du clip de l'action, sauvegarder le round entier où elle a eu lieu.
     pub autoclip_full_round: bool,
+    /// Un 2K n'est gardé que si les 2 kills sont espacés de moins de ça (ms), sauf clutch.
+    pub autoclip_fast_double_ms: u32,
 }
 
 impl Default for Config {
@@ -69,6 +71,7 @@ impl Default for Config {
             autoclip_after: 3,
             autoclip_merge_gap: 10,
             autoclip_full_round: true,
+            autoclip_fast_double_ms: 3000,
         }
     }
 }
